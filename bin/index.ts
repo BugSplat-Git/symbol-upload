@@ -16,7 +16,7 @@ import {
   SymbolFileInfo,
 } from '../src/info';
 import { dumpSymsImportError, importNodeDumpSyms } from '../src/preload';
-import { getNormalizedSymFileName, nameSymFileAfterDebugFile } from '../src/sym';
+import { getNormalizedSymFileName, getStoredFileName, nameSymFileAfterDebugFile } from '../src/sym';
 import { safeRemoveTmp, tmpDir } from '../src/tmp';
 import { isValidWorkerCount, terminateWorkerPool, uploadSymbolFiles } from '../src/upload';
 import {
@@ -222,7 +222,7 @@ async function copyFilesToLocalPath(
       localPath,
       symbolFileInfo.moduleName,
       symbolFileInfo.dbgId,
-      basename(symbolFileInfo.path)
+      getStoredFileName(symbolFileInfo.path, symbolFileInfo.moduleName)
     );
     mkdirSync(dirname(localFilePath), { recursive: true });
     await copyFile(symbolFileInfo.path, localFilePath);

@@ -6,6 +6,7 @@ import { basename, extname, join } from 'node:path';
 import prettyBytes from 'pretty-bytes';
 import { WorkerPool } from 'workerpool';
 import { SymbolFileInfo } from './info';
+import { getStoredFileName } from './sym';
 import { createUploadRetryPolicy } from './retry';
 import { tmpDir } from './tmp';
 
@@ -78,6 +79,7 @@ export class UploadWorker {
         const isUnityLineNumberMappings = /^LineNumberMappings(-\w+)?\.json$/i.test(fileName);
 
         if (dbgId && !isZip) {
+            name = getStoredFileName(path, moduleName);
             tmpFileName = join(tmpDir, `${fileName}-${dbgId}-${uuid}.gz`);
             client = this.symbolsClient;
             await this.pool.exec('createGzipFile', [path, tmpFileName]);
