@@ -13,6 +13,7 @@ import { fileExists } from '../src/fs';
 import {
   createSymbolFileInfos,
   filterSymbolFilePaths,
+  onePerDestination,
   SymbolFileInfo,
 } from '../src/info';
 import { dumpSymsImportError, importNodeDumpSyms } from '../src/preload';
@@ -178,7 +179,7 @@ import {
     symbolFilePaths.map(
       async (symbolFilePath) => await createSymbolFileInfos(symbolFilePath)
     )
-  ).then((array) => array.flat());
+  ).then((array) => onePerDestination(array.flat()));
 
   if (localPath) {
     await copyFilesToLocalPath(symbolFileInfos, localPath);

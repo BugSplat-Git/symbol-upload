@@ -1,6 +1,6 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { filterSymbolFilePaths } from '../src/info';
+import { filterSymbolFilePaths, onePerDestination } from '../src/info';
 import { safeRemoveTmp, tmpDir } from '../src/tmp';
 
 describe('info', () => {
@@ -52,6 +52,30 @@ describe('info', () => {
       await expect(
         filterSymbolFilePaths(['spec/support/does-not-exist.sym'])
       ).rejects.toThrow('ENOENT');
+    });
+  });
+
+  describe('onePerDestination', () => {
+    it('should upload .sym files that land on one name once, keeping the larger', async () => {
+      const dir = join(tmpDir, `one-per-destination-${Date.now()}`);
+      await mkdir(dir, { recursive: true });
+      const publicSym = join(dir, 'public.sym');
+      const fullSym = join(dir, 'full.sym');
+      const otherSym = join(dir, 'other.sym');
+      const map = join(dir, 'main.js.map');
+      await writeFile(publicSym, 'MODULE');
+      await writeFile(fullSym, 'MODULE with every FUNC record');
+      await writeFile(otherSym, 'MODULE');
+      await writeFile(map, '{}');
+
+      const kept = await onePerDestination([
+        { path: publicSym, moduleName: 'addon.node', dbgId: 'ABC1' },
+        { path: fullSym, moduleName: 'addon.node', dbgId: 'abc1' },
+        { path: otherSym, moduleName: 'addon.node', dbgId: 'DEF2' },
+        { path: map, moduleName: 'main.js.map', dbgId: '' },
+      ]);
+
+      expect(kept.map((info) => info.path)).toEqual([fullSym, otherSym, map]);
     });
   });
 });
