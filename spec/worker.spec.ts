@@ -159,6 +159,17 @@ describe('worker', () => {
             it('should call symbolsClient.postSymbols for each symbol file', () => {
                 expect(symbolsClient.postSymbols).toHaveBeenCalledTimes(symbolFileInfos.length);
             });
+
+            it('should store a .sym file under the name its module calls for', async () => {
+                const worker = createUploadWorkerWithFakeReadStream(1, [
+                    createFakeSymbolFileInfo({ path: '/out/addon.sym', moduleName: 'addon.node', dbgId: 'ABC1' }),
+                ], clients);
+                await worker.upload(database, application, version);
+
+                expect(symbolsClient.postSymbols).toHaveBeenLastCalledWith(database, application, version, [
+                    expect.objectContaining({ name: 'addon.node.sym', moduleName: 'addon.node', dbgId: 'ABC1' }),
+                ]);
+            });
         });
 
         it('should run each upload through the retry policy', async () => {

@@ -3,7 +3,7 @@ import { basename, extname } from "node:path";
 import { getDSymFileInfos } from "./dsym";
 import { tryGetElfUUID } from "./elf";
 import { tryGetGuid } from "./guid";
-import { getSymFileInfo } from "./sym";
+import { getStoredFileName, getSymFileInfo } from "./sym";
 
 export type SymbolFileInfo = {
     path: string;
@@ -70,6 +70,36 @@ export async function createSymbolFileInfos(symbolFilePath: string): Promise<Sym
         dbgId,
         moduleName,
     } as SymbolFileInfo];
+}
+
+// Files stored under the same module, debug id and name would overwrite each other on the symbol
+// server or in a local copy: a .sym file is named after its module, so full.sym and public.sym
+// dumped from one binary land on the same name. Keep the larger, which has the most symbols.
+export async function onePerDestination(symbolFileInfos: SymbolFileInfo[]): Promise<SymbolFileInfo[]> {
+    const kept: SymbolFileInfo[] = [];
+    const sizes: number[] = [];
+    const positions = new Map<string, number>();
+    for (const info of symbolFileInfos) {
+        if (!info.dbgId) {
+            kept.push(info);
+            sizes.push(0);
+            continue;
+        }
+        // The id keeps its case, as the copy's folder does: on a case-sensitive file system
+        // ABC1 and abc1 are two destinations.
+        const key = [info.dbgId, info.moduleName, getStoredFileName(info.path, info.moduleName)].join('\n');
+        const size = await stat(info.path).then((stats) => stats.size, () => 0);
+        const position = positions.get(key);
+        if (position === undefined) {
+            positions.set(key, kept.length);
+            kept.push(info);
+            sizes.push(size);
+        } else if (size > sizes[position]) {
+            kept[position] = info;
+            sizes[position] = size;
+        }
+    }
+    return kept;
 }
 
 function isDsymBundlePath(path: string): boolean {
