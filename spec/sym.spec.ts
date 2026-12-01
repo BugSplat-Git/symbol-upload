@@ -189,6 +189,10 @@ describe('sym', () => {
             ['Electron Framework', 'Electron Framework'],
             ['Foo.framework.dSYM', 'Foo'],
             ['a.app.DSYM.debug', 'a'],
+            ['..', ''],
+            ['.', ''],
+            ['../..', ''],
+            ['C:\\temp\\..', ''],
         ])('should keep %s as %s', (moduleName, expected) => {
             expect(getNormalizedSymModuleName(moduleName)).toBe(expected);
         });

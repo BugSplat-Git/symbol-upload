@@ -50,7 +50,8 @@ export function getNormalizedSymModuleName(moduleName: string): string {
   if (bundle) {
     name = name.replace(/\.(app|framework)$/i, '');
   }
-  return name;
+  // The name becomes a folder in --localPath and on the symbol server; it must not climb out.
+  return name === '.' || name === '..' ? '' : name;
 }
 
 // The .sym file name stack walkers look for under <module>/<debug id>/, given the module name as
