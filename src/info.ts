@@ -85,7 +85,9 @@ export async function onePerDestination(symbolFileInfos: SymbolFileInfo[]): Prom
             sizes.push(0);
             continue;
         }
-        const key = [info.dbgId.toLowerCase(), info.moduleName, getStoredFileName(info.path, info.moduleName)].join('\n');
+        // The id keeps its case, as the copy's folder does: on a case-sensitive file system
+        // ABC1 and abc1 are two destinations.
+        const key = [info.dbgId, info.moduleName, getStoredFileName(info.path, info.moduleName)].join('\n');
         const size = await stat(info.path).then((stats) => stats.size, () => 0);
         const position = positions.get(key);
         if (position === undefined) {

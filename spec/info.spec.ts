@@ -70,12 +70,28 @@ describe('info', () => {
 
       const kept = await onePerDestination([
         { path: publicSym, moduleName: 'addon.node', dbgId: 'ABC1' },
-        { path: fullSym, moduleName: 'addon.node', dbgId: 'abc1' },
+        { path: fullSym, moduleName: 'addon.node', dbgId: 'ABC1' },
         { path: otherSym, moduleName: 'addon.node', dbgId: 'DEF2' },
         { path: map, moduleName: 'main.js.map', dbgId: '' },
       ]);
 
       expect(kept.map((info) => info.path)).toEqual([fullSym, otherSym, map]);
+    });
+
+    it('should keep ids that differ only in case, since they are stored in different folders', async () => {
+      const dir = join(tmpDir, `one-per-destination-case-${Date.now()}`);
+      await mkdir(dir, { recursive: true });
+      const upper = join(dir, 'upper.sym');
+      const lower = join(dir, 'lower.sym');
+      await writeFile(upper, 'MODULE');
+      await writeFile(lower, 'MODULE with every FUNC record');
+
+      const kept = await onePerDestination([
+        { path: upper, moduleName: 'addon.node', dbgId: 'ABC1' },
+        { path: lower, moduleName: 'addon.node', dbgId: 'abc1' },
+      ]);
+
+      expect(kept.map((info) => info.path)).toEqual([upper, lower]);
     });
   });
 });
