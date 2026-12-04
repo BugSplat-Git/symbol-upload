@@ -1,6 +1,6 @@
 import firstline from 'firstline';
 import { rename } from 'node:fs/promises';
-import { basename, dirname, join, win32 } from 'node:path';
+import { basename, dirname, extname, join, win32 } from 'node:path';
 
 export async function getSymFileInfo(
   path: string
@@ -26,62 +26,51 @@ export async function getSymFileInfo(
   }
 }
 
-// The rust-minidump-stackwalker symbol lookup implementation removes some extensions from the module name for symbol lookups.
-// This is a bit of a mystery and is subject to change when we learn more about how it works.
-// For now, normalize some module name extensions to satisfy the minidump-stackwalker symbol lookup.
-// When building the path, the pattern is module/GUID/file.sym
+// Stack walkers look a module's symbols up as <debug file>/<debug id>/<leaf>, where the leaf is the
+// debug file with a trailing .pdb replaced by .sym, or with .sym appended to any other name
+// (Breakpad's SimpleSymbolSupplier, rust-minidump's breakpad_sym_lookup). dump_syms writes that
+// debug file on the MODULE line: the PDB on Windows, otherwise the binary's DT_SONAME, dylib
+// install name or file name. So the name is kept as it is (addon.node, libfoo.so.1, my_app.pdb),
+// except for lines that name a separate debug file instead of the binary: a trailing .debug is
+// dropped (libfoo.so.2.debug), and so is a trailing .dSYM with the .app or .framework before it
+// (node-dump-syms writes App.app.dSYM for App).
 export function getNormalizedSymModuleName(moduleName: string): string {
-  // Remove the .dSYM and .debug portions for .dylib.dSYM, .app.dSYM, and .so.2.debug etc.
-  const alwaysRemoveExtensions = ['.dsym', '.debug'];
-  for (const extension of alwaysRemoveExtensions) {
-    if (moduleName.toLowerCase().endsWith(extension)) {
-      moduleName = moduleName.slice(0, -extension.length);
+  let name = win32.basename(moduleName);
+  let bundle = false;
+  for (;;) {
+    if (/\.debug$/i.test(name)) {
+      name = name.slice(0, -'.debug'.length);
+    } else if (/\.dsym$/i.test(name)) {
+      name = name.slice(0, -'.dsym'.length);
+      bundle = true;
+    } else {
+      break;
     }
   }
-
-  // We've seen .pdb, .so, .so.0, and .so.6 in the module lookup, leave them alone
-  const ignoredExtensions = [/\.pdb$/gm, /\.so\.?.*$/gm, /\.dylib$/gm];
-  if (ignoredExtensions.some((regex) => regex.test(moduleName))) {
-    return moduleName;
+  if (bundle) {
+    name = name.replace(/\.(app|framework)$/i, '');
   }
-
-  // Remove the remaining extensions
-  const firstIndex = moduleName.indexOf('.');
-  if (firstIndex !== -1) {
-    moduleName = moduleName.slice(0, firstIndex);
-  }
-
-  return moduleName;
+  // The name becomes a folder in --localPath and on the symbol server; it must not climb out.
+  return name === '.' || name === '..' ? '' : name;
 }
 
-// The rust-minidump-stackwalker symbol lookup implementation removes some extensions from the sym file name for symbol lookups.
-// This is a bit of a mystery and is subject to change when we learn more about how it works.
-// For now, normalize some sym file names to satisfy the minidump-stackwalker symbol lookup.
-// When building the path, the pattern is module/GUID/file.sym
+// The .sym file name stack walkers look for under <module>/<debug id>/, given the module name as
+// getNormalizedSymModuleName returns it: my_app.pdb -> my_app.sym, addon.node -> addon.node.sym.
+export function getSymFileNameForModule(moduleName: string): string {
+  return /.\.pdb$/i.test(moduleName) ? `${moduleName.slice(0, -4)}.sym` : `${moduleName}.sym`;
+}
+
+// The name BugSplat stores a symbol file under. A .sym file is looked up by its module's name, not
+// by what it is called, so dump_syms output named addon.sym for module addon.node is stored as
+// addon.node.sym. Every other file keeps its name.
+export function getStoredFileName(path: string, moduleName: string): string {
+  const isSym = extname(path).toLowerCase() === '.sym';
+  return isSym && moduleName ? getSymFileNameForModule(moduleName) : basename(path);
+}
+
+// The name a .sym file dumped from `path` starts with, before its MODULE line is read.
 export function getNormalizedSymFileName(path: string): string {
-  let normalizedFileName = basename(path);
-
-  // Remove the .dSYM and .debug portions for .dylib.dSYM, .app.dSYM, and .so.2.debug etc.
-  const alwaysRemoveExtensions = ['.dsym', '.debug'];
-  for (const extension of alwaysRemoveExtensions) {
-    if (normalizedFileName.toLowerCase().endsWith(extension)) {
-      normalizedFileName = normalizedFileName.slice(0, -extension.length);
-    }
-  }
-
-  // We've seen .dylib.sym, .so.sym, .so.0.sym, and .so.6.sym in the sym file lookup, leave them alone
-  const ignoredExtensions = [/\.dylib$/gm, /\.so\.?.*$/gm];
-  if (ignoredExtensions.some((regex) => regex.test(normalizedFileName))) {
-    return `${normalizedFileName}.sym`;
-  }
-
-  // Remove the remaining extensions
-  const firstIndex = normalizedFileName.indexOf('.');
-  if (firstIndex !== -1) {
-    normalizedFileName = normalizedFileName.slice(0, firstIndex);
-  }
-
-  return `${normalizedFileName}.sym`;
+  return getSymFileNameForModule(getNormalizedSymModuleName(basename(path)));
 }
 
 // Symbols for a Windows module are looked up as <pdb name>/<debug id>/<pdb name, .pdb -> .sym>,
@@ -94,7 +83,7 @@ export function getSymFileNameForDebugFile(debugFileName: string): string | unde
 // Renames a .sym written by dump_syms to the name its MODULE line calls for.
 export async function nameSymFileAfterDebugFile(symFilePath: string): Promise<string> {
   const { moduleName } = await getSymFileInfo(symFilePath);
-  const symFileName = getSymFileNameForDebugFile(moduleName);
+  const symFileName = moduleName ? getSymFileNameForModule(moduleName) : undefined;
   if (!symFileName || symFileName === basename(symFilePath)) {
     return symFilePath;
   }

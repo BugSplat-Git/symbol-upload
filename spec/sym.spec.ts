@@ -1,4 +1,4 @@
-import { getNormalizedSymFileName, getNormalizedSymModuleName, getSymFileInfo, getSymFileNameForDebugFile } from '../src/sym';
+import { getNormalizedSymFileName, getNormalizedSymModuleName, getStoredFileName, getSymFileInfo, getSymFileNameForDebugFile, getSymFileNameForModule } from '../src/sym';
 
 describe('sym', () => {
     describe('getSymFileInfo', () => {
@@ -176,6 +176,66 @@ describe('sym', () => {
             ['liba.dylib', undefined],
         ])('should map %s to %s', (debugFileName, expected) => {
             expect(getSymFileNameForDebugFile(debugFileName)).toBe(expected);
+        });
+    });
+
+    describe('module names with a dot', () => {
+        it.each([
+            ['addon.node', 'addon.node'],
+            ['hello.elf', 'hello.elf'],
+            ['crasher.exe', 'crasher.exe'],
+            ['my.sound.dll', 'my.sound.dll'],
+            ['BugSplat.PDB', 'BugSplat.PDB'],
+            ['Electron Framework', 'Electron Framework'],
+            ['Foo.framework.dSYM', 'Foo'],
+            ['a.app.DSYM.debug', 'a'],
+            ['..', ''],
+            ['.', ''],
+            ['../..', ''],
+            ['C:\\temp\\..', ''],
+        ])('should keep %s as %s', (moduleName, expected) => {
+            expect(getNormalizedSymModuleName(moduleName)).toBe(expected);
+        });
+    });
+
+    describe('getSymFileNameForModule', () => {
+        it.each([
+            ['addon.node', 'addon.node.sym'],
+            ['libfoo.so.1', 'libfoo.so.1.sym'],
+            ['Electron Framework', 'Electron Framework.sym'],
+            ['my_app.pdb', 'my_app.sym'],
+            ['BugSplat.PDB', 'BugSplat.sym'],
+            ['electron.exe.pdb', 'electron.exe.sym'],
+            ['.pdb', '.pdb.sym'],
+        ])('should name the .sym file for %s %s', (moduleName, expected) => {
+            expect(getSymFileNameForModule(moduleName)).toBe(expected);
+        });
+    });
+
+    describe('getNormalizedSymFileName for names with a dot', () => {
+        it.each([
+            ['addon.node', 'addon.node.sym'],
+            ['hello.elf', 'hello.elf.sym'],
+            ['Electron.app.dSYM', 'Electron.sym'],
+        ])('should map %s to %s', (fileName, expected) => {
+            expect(getNormalizedSymFileName(fileName)).toBe(expected);
+        });
+    });
+
+    describe('getStoredFileName', () => {
+        it('should store a .sym file under the name its module calls for', () => {
+            expect(getStoredFileName('/out/addon.sym', 'addon.node')).toBe('addon.node.sym');
+            expect(getStoredFileName('/out/BsSndRpt.sym', 'BsSndRpt.pdb')).toBe('BsSndRpt.sym');
+        });
+
+        it('should keep the name of any other file', () => {
+            expect(getStoredFileName('/out/app.pdb', 'app.pdb')).toBe('app.pdb');
+            expect(getStoredFileName('/out/libfoo.so', 'libfoo.so')).toBe('libfoo.so');
+            expect(getStoredFileName('/out/main.js.map', 'main.js.map')).toBe('main.js.map');
+        });
+
+        it('should keep the name of a .sym file without a module', () => {
+            expect(getStoredFileName('/out/unreal.sym', '')).toBe('unreal.sym');
         });
     });
 });

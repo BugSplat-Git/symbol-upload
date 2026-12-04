@@ -13,10 +13,11 @@ import { fileExists } from '../src/fs';
 import {
   createSymbolFileInfos,
   filterSymbolFilePaths,
+  onePerDestination,
   SymbolFileInfo,
 } from '../src/info';
 import { dumpSymsImportError, importNodeDumpSyms } from '../src/preload';
-import { getNormalizedSymFileName, nameSymFileAfterDebugFile } from '../src/sym';
+import { getNormalizedSymFileName, getStoredFileName, nameSymFileAfterDebugFile } from '../src/sym';
 import { safeRemoveTmp, tmpDir } from '../src/tmp';
 import { isValidWorkerCount, terminateWorkerPool, uploadSymbolFiles } from '../src/upload';
 import {
@@ -178,7 +179,7 @@ import {
     symbolFilePaths.map(
       async (symbolFilePath) => await createSymbolFileInfos(symbolFilePath)
     )
-  ).then((array) => array.flat());
+  ).then((array) => onePerDestination(array.flat()));
 
   if (localPath) {
     await copyFilesToLocalPath(symbolFileInfos, localPath);
@@ -222,7 +223,7 @@ async function copyFilesToLocalPath(
       localPath,
       symbolFileInfo.moduleName,
       symbolFileInfo.dbgId,
-      basename(symbolFileInfo.path)
+      getStoredFileName(symbolFileInfo.path, symbolFileInfo.moduleName)
     );
     mkdirSync(dirname(localFilePath), { recursive: true });
     await copyFile(symbolFileInfo.path, localFilePath);

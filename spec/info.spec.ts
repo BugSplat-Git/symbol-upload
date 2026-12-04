@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createSymbolFileInfos, filterSymbolFilePaths, isWasmNameMapFile } from '../src/info';
+import { createSymbolFileInfos, filterSymbolFilePaths, isWasmNameMapFile, onePerDestination } from '../src/info';
 import { safeRemoveTmp, tmpDir } from '../src/tmp';
 
 describe('info', () => {
@@ -76,6 +76,46 @@ describe('info', () => {
       } finally {
         await safeRemoveTmp();
       }
+    });
+  });
+
+  describe('onePerDestination', () => {
+    it('should upload .sym files that land on one name once, keeping the larger', async () => {
+      const dir = join(tmpDir, `one-per-destination-${Date.now()}`);
+      await mkdir(dir, { recursive: true });
+      const publicSym = join(dir, 'public.sym');
+      const fullSym = join(dir, 'full.sym');
+      const otherSym = join(dir, 'other.sym');
+      const map = join(dir, 'main.js.map');
+      await writeFile(publicSym, 'MODULE');
+      await writeFile(fullSym, 'MODULE with every FUNC record');
+      await writeFile(otherSym, 'MODULE');
+      await writeFile(map, '{}');
+
+      const kept = await onePerDestination([
+        { path: publicSym, moduleName: 'addon.node', dbgId: 'ABC1' },
+        { path: fullSym, moduleName: 'addon.node', dbgId: 'ABC1' },
+        { path: otherSym, moduleName: 'addon.node', dbgId: 'DEF2' },
+        { path: map, moduleName: 'main.js.map', dbgId: '' },
+      ]);
+
+      expect(kept.map((info) => info.path)).toEqual([fullSym, otherSym, map]);
+    });
+
+    it('should keep ids that differ only in case, since they are stored in different folders', async () => {
+      const dir = join(tmpDir, `one-per-destination-case-${Date.now()}`);
+      await mkdir(dir, { recursive: true });
+      const upper = join(dir, 'upper.sym');
+      const lower = join(dir, 'lower.sym');
+      await writeFile(upper, 'MODULE');
+      await writeFile(lower, 'MODULE with every FUNC record');
+
+      const kept = await onePerDestination([
+        { path: upper, moduleName: 'addon.node', dbgId: 'ABC1' },
+        { path: lower, moduleName: 'addon.node', dbgId: 'abc1' },
+      ]);
+
+      expect(kept.map((info) => info.path)).toEqual([upper, lower]);
     });
   });
 });
