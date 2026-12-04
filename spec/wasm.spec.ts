@@ -90,11 +90,17 @@ describe('wasm', () => {
   });
 
   describe('findWasmModule', () => {
-    it.each(['game.symbols.json', 'game.js.symbols', 'game.symbols', 'game.wasm.map', 'GAME.WASM.MAP'])('should find the .wasm beside %s', async (name) => {
-      const module = await write('game.wasm', wasm());
+    it.each([
+      ['game.symbols.json', 'game.wasm'],
+      ['game.js.symbols', 'game.wasm'],
+      ['game.symbols', 'game.wasm'],
+      ['game.wasm.map', 'game.wasm'],
+      ['My Game.WASM.MAP', 'My Game.wasm'],
+    ])('should find the .wasm beside %s', async (name, moduleName) => {
+      const module = await write(moduleName, wasm());
       const path = await write(name);
 
-      await expect(findWasmModule(path)).resolves.toBe(name === 'GAME.WASM.MAP' ? join(dir, 'GAME.wasm') : module);
+      await expect(findWasmModule(path)).resolves.toBe(module);
     });
 
     it('should find the only .wasm beside LineNumberMappings-webgl.json', async () => {
