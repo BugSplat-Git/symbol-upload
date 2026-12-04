@@ -134,6 +134,19 @@ describe('worker', () => {
                 expect(symbolsClient.postSymbols).not.toHaveBeenCalled();
             });
 
+            it.each(['game.symbols.json', 'game.js.symbols', 'game.symbols'])('should zip WebAssembly name map %s and use versionsClient', async (fileName) => {
+                const symbolFileInfos = [
+                    createFakeSymbolFileInfo({ path: fileName, moduleName: fileName, dbgId: '' }),
+                ];
+                const worker = createUploadWorkerWithFakeReadStream(1, symbolFileInfos, clients);
+                await worker.upload(database, application, version);
+
+                expect(versionsClient.postSymbols).toHaveBeenCalledWith(database, application, version, [
+                    expect.objectContaining({ name: `${fileName}.zip` }),
+                ]);
+                expect(symbolsClient.postSymbols).not.toHaveBeenCalled();
+            });
+
             it('should zip a Unity WebGL .wasm.map source map and use versionsClient', async () => {
                 const symbolFileInfos = [
                     createFakeSymbolFileInfo({ path: 'Build/MyGame.wasm.map', moduleName: 'MyGame.wasm.map', dbgId: '' }),
@@ -186,6 +199,17 @@ describe('worker', () => {
 
             it('should call symbolsClient.postSymbols for each symbol file', () => {
                 expect(symbolsClient.postSymbols).toHaveBeenCalledTimes(symbolFileInfos.length);
+            });
+
+            it('should store a .sym file under the name its module calls for', async () => {
+                const worker = createUploadWorkerWithFakeReadStream(1, [
+                    createFakeSymbolFileInfo({ path: '/out/addon.sym', moduleName: 'addon.node', dbgId: 'ABC1' }),
+                ], clients);
+                await worker.upload(database, application, version);
+
+                expect(symbolsClient.postSymbols).toHaveBeenLastCalledWith(database, application, version, [
+                    expect.objectContaining({ name: 'addon.node.sym', moduleName: 'addon.node', dbgId: 'ABC1' }),
+                ]);
             });
         });
 

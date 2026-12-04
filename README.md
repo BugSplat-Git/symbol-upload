@@ -159,6 +159,18 @@ For Windows, convert the `.exe` or `.dll` with its `.pdb` next to it, not the `.
 
 Files without a debug identifier are zipped and uploaded as `<name>.zip`: source maps (`*.map`, including Unity WebGL's `*.wasm.map`), `.sym` files without a module ID, Unity IL2CPP's C# line number mappings (`LineNumberMappings.json` or `LineNumberMappings-<platform>.json`), and Unity WebGL's function-name map (`<product>.symbols.json`, written by Publishing Settings > Debug Symbols = External). Other files without a debug identifier are skipped.
 
+### WebAssembly
+
+A WebAssembly crash is symbolicated with the module's function-name map and source map. A name map is `<name>.symbols.json` from a Unity WebGL build, or `<name>.js.symbols` or `<name>.symbols` from Emscripten's `--emit-symbol-map`; the source map is `<name>.wasm.map`.
+
+Link with `-Wl,--build-id` so the `.wasm` carries a build id, and keep the `.wasm` in the folder with its symbol files when you upload. symbol-upload reads the id from `<name>.wasm` and stores the name map and source map under it, so each crash gets the files of the build it came from even when two builds share a version.
+
+```bash
+symbol-upload -b your-database -a your-application -v your-version -d Build -f "*.{symbols.json,wasm.map}"
+```
+
+Unity's `LineNumberMappings-webgl.json` is stored the same way when the folder holds one `.wasm`. Without a `.wasm` beside them, or when it has no build id, these files are stored with the application version instead, where a later upload for that version replaces them.
+
 ### Self-Hosted Symbol Servers
 
 The symbol-upload tool can be used to create a [SymSrv](https://learn.microsoft.com/en-us/windows/win32/debug/symbol-servers-and-symbol-stores) directory structure for Windows symbols that is compatible with both BugSplat and [Microsoft Visual Studio](https://learn.microsoft.com/en-us/visualstudio/debugger/specify-symbol-dot-pdb-and-source-files-in-the-visual-studio-debugger?view=vs-2022#configure-location-of-symbol-files-and-loading-options). Additionally, symbol-upload can also create a SymSrv directory structure for macOS and Crashpad symbols that is compatible with BugSplat.
