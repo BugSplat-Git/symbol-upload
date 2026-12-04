@@ -56,6 +56,20 @@ describe('info', () => {
   });
 
   describe('createSymbolFileInfos', () => {
+    it.each(['MyGame.symbols.json', 'MyGame.wasm.map'])('should return %s without a dbgId', async (fileName) => {
+      const path = join(tmpDir, fileName);
+      await mkdir(tmpDir, { recursive: true });
+      await writeFile(path, '{}');
+
+      try {
+        await expect(createSymbolFileInfos(path)).resolves.toEqual([
+          { path, dbgId: '', moduleName: fileName },
+        ]);
+      } finally {
+        await safeRemoveTmp();
+      }
+    });
+
     it('should not read an Emscripten .js.symbols map as a Breakpad .sym file', async () => {
       const path = join(tmpDir, 'game.js.symbols');
       await mkdir(tmpDir, { recursive: true });

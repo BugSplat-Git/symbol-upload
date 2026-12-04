@@ -157,6 +157,8 @@ Run symbol-upload specifying a [glob](https://www.npmjs.com/package/glob#glob-pr
 
 For Windows, convert the `.exe` or `.dll` with its `.pdb` next to it, not the `.pdb` alone, so the `.sym` includes unwind data (`STACK CFI`).
 
+Files without a debug identifier are zipped and uploaded as `<name>.zip`: source maps (`*.map`), `.sym` files without a module ID, Unity IL2CPP's C# line number mappings (`LineNumberMappings.json` or `LineNumberMappings-<platform>.json`), and WebAssembly name maps. WebAssembly symbol files take their identifier from the `.wasm` beside them when it has a build id, see [WebAssembly](#webassembly). A file that is already a `.zip` is uploaded as it is. Other files without a debug identifier are skipped.
+
 ### WebAssembly
 
 A WebAssembly crash is symbolicated with the module's function-name map and source map. A name map is `<name>.symbols.json` from a Unity WebGL build, or `<name>.js.symbols` or `<name>.symbols` from Emscripten's `--emit-symbol-map`; the source map is `<name>.wasm.map`.
