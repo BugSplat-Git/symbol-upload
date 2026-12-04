@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { filterSymbolFilePaths, onePerDestination } from '../src/info';
+import { createSymbolFileInfos, filterSymbolFilePaths, onePerDestination } from '../src/info';
 import { safeRemoveTmp, tmpDir } from '../src/tmp';
 
 describe('info', () => {
@@ -52,6 +52,20 @@ describe('info', () => {
       await expect(
         filterSymbolFilePaths(['spec/support/does-not-exist.sym'])
       ).rejects.toThrow('ENOENT');
+    });
+  });
+
+  describe('createSymbolFileInfos', () => {
+    it('should not read an Emscripten .js.symbols map as a Breakpad .sym file', async () => {
+      const path = join(tmpDir, 'game.js.symbols');
+      await mkdir(tmpDir, { recursive: true });
+      await writeFile(path, '0:__wasi_fd_write\n1:main\n');
+
+      try {
+        await expect(createSymbolFileInfos(path)).resolves.toEqual([{ path, dbgId: '', moduleName: 'game.js.symbols' }]);
+      } finally {
+        await safeRemoveTmp();
+      }
     });
   });
 

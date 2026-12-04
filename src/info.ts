@@ -4,6 +4,7 @@ import { getDSymFileInfos } from "./dsym";
 import { tryGetElfUUID } from "./elf";
 import { tryGetGuid } from "./guid";
 import { getStoredFileName, getSymFileInfo } from "./sym";
+import { findWasmModule, isWasmFile, isWasmNameMapFile, tryGetWasmBuildId } from "./wasm";
 
 export type SymbolFileInfo = {
     path: string;
@@ -25,7 +26,7 @@ export async function createSymbolFileInfos(symbolFilePath: string): Promise<Sym
     const path = symbolFilePath;
     const isFolder = await stat(path).then((stats) => stats.isDirectory());
     const extLowerCase = extname(path).toLowerCase();
-    const isSymFile = extLowerCase.includes('.sym') && !isFolder;
+    const isSymFile = extLowerCase.includes('.sym') && !isWasmNameMapFile(path) && !isFolder;
     const isPeOrPdbFile = (extLowerCase.includes('.pdb') || extLowerCase.includes('.exe') || extLowerCase.includes('.dll')) && !isFolder;
     const isDsymBundle = isDsymBundlePath(path);
     const isElfFile = elfExtensions.includes(extLowerCase) && !isFolder;
@@ -61,6 +62,20 @@ export async function createSymbolFileInfos(symbolFilePath: string): Promise<Sym
             dbgId,
             moduleName,
         } as SymbolFileInfo];
+    }
+
+    // A WebAssembly name map or source map has no id of its own. It is stored under the build id
+    // of the .wasm beside it, so a crash gets the files of the build it came from.
+    const wasmModule = isFolder ? undefined : isWasmFile(path) ? path : await findWasmModule(path);
+    if (wasmModule) {
+        const dbgId = await tryGetWasmBuildId(wasmModule);
+        if (dbgId) {
+            return [{
+                path,
+                dbgId,
+                moduleName: basename(wasmModule),
+            } as SymbolFileInfo];
+        }
     }
 
     const dbgId = '';

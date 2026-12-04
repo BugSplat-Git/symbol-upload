@@ -9,6 +9,7 @@ import { SymbolFileInfo } from './info';
 import { getStoredFileName } from './sym';
 import { createUploadRetryPolicy } from './retry';
 import { tmpDir } from './tmp';
+import { isWasmNameMapFile } from './wasm';
 
 export type UploadStats = { name: string, size: number };
 
@@ -78,12 +79,15 @@ export class UploadWorker {
         // Unity IL2CPP's C# line number mappings have no dbgId, fallback to legacy
         const isUnityLineNumberMappings = /^LineNumberMappings(-\w+)?\.json$/i.test(fileName);
 
+        // WebAssembly function-index name maps (Unity's .symbols.json, Emscripten's --emit-symbol-map) have no dbgId without a .wasm with a build id beside them, fallback to legacy
+        const isWasmNameMap = isWasmNameMapFile(fileName);
+
         if (dbgId && !isZip) {
             name = getStoredFileName(path, moduleName);
             tmpFileName = join(tmpDir, `${fileName}-${dbgId}-${uuid}.gz`);
             client = this.symbolsClient;
             await this.pool.exec('createGzipFile', [path, tmpFileName]);
-        } else if (isSourceMap || isUnrealSym || isUnityLineNumberMappings || isZip) {
+        } else if (isSourceMap || isUnrealSym || isUnityLineNumberMappings || isWasmNameMap || isZip) {
             if (isZip) {
                 tmpFileName = path;
             } else {
