@@ -1,7 +1,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createSymbolFileInfos } from '../src/info';
-import { tmpDir } from '../src/tmp';
+import { safeRemoveTmp, tmpDir } from '../src/tmp';
 import { findWasmModule, isWasmNameMapFile, tryGetWasmBuildId } from '../src/wasm';
 
 const sha1 = 'fc3655e8487467cf9276ac390a4f4af26d6e3732';
@@ -44,6 +44,7 @@ describe('wasm', () => {
 
   beforeEach(async () => mkdir(dir, { recursive: true }));
   afterEach(async () => rm(dir, { recursive: true, force: true }));
+  afterAll(async () => safeRemoveTmp());
 
   describe('tryGetWasmBuildId', () => {
     it('should read the build_id section wherever it sits', async () => {
