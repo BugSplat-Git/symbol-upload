@@ -5,10 +5,11 @@ import { stat } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import prettyBytes from 'pretty-bytes';
 import { WorkerPool } from 'workerpool';
-import { SymbolFileInfo, isWasmNameMapFile } from './info';
+import { SymbolFileInfo } from './info';
 import { getStoredFileName } from './sym';
 import { createUploadRetryPolicy } from './retry';
 import { tmpDir } from './tmp';
+import { isWasmNameMapFile } from './wasm';
 
 export type UploadStats = { name: string, size: number };
 
@@ -78,7 +79,7 @@ export class UploadWorker {
         // Unity IL2CPP's C# line number mappings have no dbgId, fallback to legacy
         const isUnityLineNumberMappings = /^LineNumberMappings(-\w+)?\.json$/i.test(fileName);
 
-        // WebAssembly function-index name maps (Unity's .symbols.json, Emscripten's --emit-symbol-map) have no dbgId, fallback to legacy
+        // WebAssembly function-index name maps (Unity's .symbols.json, Emscripten's --emit-symbol-map) have no dbgId without a .wasm with a build id beside them, fallback to legacy
         const isWasmNameMap = isWasmNameMapFile(fileName);
 
         if (dbgId && !isZip) {

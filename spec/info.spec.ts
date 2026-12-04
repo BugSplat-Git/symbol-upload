@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createSymbolFileInfos, filterSymbolFilePaths, isWasmNameMapFile, onePerDestination } from '../src/info';
+import { createSymbolFileInfos, filterSymbolFilePaths, onePerDestination } from '../src/info';
 import { safeRemoveTmp, tmpDir } from '../src/tmp';
 
 describe('info', () => {
@@ -52,16 +52,6 @@ describe('info', () => {
       await expect(
         filterSymbolFilePaths(['spec/support/does-not-exist.sym'])
       ).rejects.toThrow('ENOENT');
-    });
-  });
-
-  describe('isWasmNameMapFile', () => {
-    it.each(['game.symbols.json', 'Build/game.js.symbols', 'game.symbols', 'GAME.SYMBOLS'])('should match %s', (path) => {
-      expect(isWasmNameMapFile(path)).toBe(true);
-    });
-
-    it.each(['windows.sym', 'game.json', 'LineNumberMappings-webgl.json', 'game.wasm.map', 'symbols'])('should not match %s', (path) => {
-      expect(isWasmNameMapFile(path)).toBe(false);
     });
   });
 

@@ -4,6 +4,7 @@ import { getDSymFileInfos } from "./dsym";
 import { tryGetElfUUID } from "./elf";
 import { tryGetGuid } from "./guid";
 import { getStoredFileName, getSymFileInfo } from "./sym";
+import { findWasmModule, isWasmFile, isWasmNameMapFile, tryGetWasmBuildId } from "./wasm";
 
 export type SymbolFileInfo = {
     path: string;
@@ -63,6 +64,20 @@ export async function createSymbolFileInfos(symbolFilePath: string): Promise<Sym
         } as SymbolFileInfo];
     }
 
+    // A WebAssembly name map or source map has no id of its own. It is stored under the build id
+    // of the .wasm beside it, so a crash gets the files of the build it came from.
+    const wasmModule = isFolder ? undefined : isWasmFile(path) ? path : await findWasmModule(path);
+    if (wasmModule) {
+        const dbgId = await tryGetWasmBuildId(wasmModule);
+        if (dbgId) {
+            return [{
+                path,
+                dbgId,
+                moduleName: basename(wasmModule),
+            } as SymbolFileInfo];
+        }
+    }
+
     const dbgId = '';
     const moduleName = basename(path);
     return [{
@@ -70,11 +85,6 @@ export async function createSymbolFileInfos(symbolFilePath: string): Promise<Sym
         dbgId,
         moduleName,
     } as SymbolFileInfo];
-}
-
-// <name>.symbols.json (Unity WebGL), <name>.js.symbols and <name>.symbols (Emscripten --emit-symbol-map)
-export function isWasmNameMapFile(path: string): boolean {
-    return /\.(symbols\.json|js\.symbols|symbols)$/i.test(basename(path));
 }
 
 // Files stored under the same module, debug id and name would overwrite each other on the symbol
