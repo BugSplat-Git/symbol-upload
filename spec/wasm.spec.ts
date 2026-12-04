@@ -108,6 +108,7 @@ describe('wasm', () => {
       await expect(findWasmModule(mappings)).resolves.toBeUndefined();
 
       const module = await write('game.wasm', wasm());
+      await mkdir(join(dir, 'archived.wasm'));
       await expect(findWasmModule(mappings)).resolves.toBe(module);
 
       await write('other.wasm', wasm());

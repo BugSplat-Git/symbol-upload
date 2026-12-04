@@ -70,8 +70,9 @@ export async function findWasmModule(path: string): Promise<string | undefined> 
     const folder = dirname(path);
 
     if (name.toLowerCase() === unityWebGLLineNumberMappings) {
-        const modules = (await readdir(folder)).filter(isWasmFile);
-        return modules.length === 1 ? join(folder, modules[0]) : undefined;
+        const modules = (await readdir(folder, { withFileTypes: true }))
+            .filter((entry) => entry.isFile() && isWasmFile(entry.name));
+        return modules.length === 1 ? join(folder, modules[0].name) : undefined;
     }
 
     const base = [...nameMapSuffixes, sourceMapSuffix]
